@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -41,6 +42,7 @@ public partial class MainWindow : Window
             var loaded = _repository.GetAllNotes();
 
             _notes.Clear();
+
             foreach (var note in loaded.OrderByDescending(n => n.UpdatedAt))
             {
                 _notes.Add(note);
@@ -51,10 +53,11 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Wystąpił błąd wejścia/wyjścia (I/O) podczas wczytywania notatek:\n{ex.Message}",
-                "Błąd I/O",
+                $"Wystąpił błąd podczas wczytywania notatek:\n{ex.Message}",
+                "Błąd odczytu",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
+
             SetStatus("Błąd wczytywania pliku.");
         }
     }
@@ -73,26 +76,29 @@ public partial class MainWindow : Window
             _isPopulatingForm = false;
 
             HideValidation();
-            CurrentModeTextBlock.Text = $"Tryb: Edycja ({selectedNote.DisplayTitle})";
+
+            CurrentModeTextBlock.Text =
+                $"Tryb: Edycja ({selectedNote.DisplayTitle})";
+
             SetStatus($"Wczytano notatkę: {selectedNote.DisplayTitle}");
         }
     }
 
     private void OnSaveClicked(object sender, RoutedEventArgs e)
     {
-        string rawTitle = TitleTextBox.Text;
-        string title = rawTitle?.Trim() ?? string.Empty;
+        string title = TitleTextBox.Text?.Trim() ?? string.Empty;
         string content = ContentTextBox.Text ?? string.Empty;
 
-        // Walidacja: tytuł jest wymagany
         if (string.IsNullOrWhiteSpace(title))
         {
             ShowValidation("Tytuł jest wymagany.");
+
             MessageBox.Show(
                 "Tytuł jest wymagany.",
                 "Walidacja formularza",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
+
             TitleTextBox.Focus();
             return;
         }
@@ -101,87 +107,34 @@ public partial class MainWindow : Window
 
         try
         {
-            if (_selectedNoteId.HasValue)
-            {
-                // Aktualizacja istniejącej notatki bez tworzenia duplikatu
-                var existing = _notes.FirstOrDefault(n => n.Id == _selectedNoteId.Value);
-                if (existing != null)
-                {
-                    existing.Title = title;
-                    existing.Content = content;
-                    existing.UpdatedAt = DateTime.Now;
-                    string path = _repository.FilePath;
-string content = TitleTextBox.Text + Environment.NewLine + ContentTextBox.Text;
+            bool isEditing = _selectedNoteId.HasValue;
 
-                   try
-{
-    File.WriteAllText(path, content);
-    StatusText.Text = "Zapisano";
-}
-catch (Exception ex)
-{
-    StatusText.Text = $"Nie udało się zapisać: {ex.Message}";
-}
-                    SetStatus($"Zaktualizowano notatkę: '{existing.Title}'.");
-                }
-                else
-                {
-                    var newNote = new Note
-                    {
-                        Id = _selectedNoteId.Value,
-                        Title = title,
-                        Content = content,
-                        CreatedAt = DateTime.Now,
-                        UpdatedAt = DateTime.Now
-                    };
-                    _notes.Add(newNote);
-                   try
-{
-    File.WriteAllText(path, content);
-    StatusText.Text = "Zapisano";
-}
-catch (Exception ex)
-{
-    StatusText.Text = $"Nie udało się zapisać: {ex.Message}";
-}
-                    SetStatus($"Zapisano notatkę: '{newNote.Title}'.");
-                }
-            }
-            else
+            var note = new Note
             {
-                // Nowa notatka
-                var newNote = new Note
-                {
-                    Id = Guid.NewGuid(),
-                    Title = title,
-                    Content = content,
-                    CreatedAt = DateTime.Now,
-                    UpdatedAt = DateTime.Now
-                };
-                _notes.Add(newNote);
-                try
-{
-    File.WriteAllText(path, content);
-    StatusText.Text = "Zapisano";
-}
-catch (Exception ex)
-{
-    StatusText.Text = $"Nie udało się zapisać: {ex.Message}";
-}
-                SetStatus($"Utworzono nową notatkę: '{newNote.Title}'.");
-            }
+                Id = _selectedNoteId ?? Guid.NewGuid(),
+                Title = title,
+                Content = content
+            };
 
-            // Po poprawnym zapisie: pola formularza zostają wyczyszczone, a lista notatek odświeżona
+            // Zapis i aktualizacja odbywają się przez repozytorium.
+            // Nie zapisujemy ręcznie tekstu do pliku JSON.
+            _repository.SaveOrUpdate(note);
+
             ClearForm();
             LoadNotes();
+
+            SetStatus(isEditing
+                ? $"Zaktualizowano notatkę: '{title}'."
+                : $"Utworzono nową notatkę: '{title}'.");
         }
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Wystąpił błąd wejścia/wyjścia (I/O) podczas zapisywania notatki:\n{ex.Message}",
-                "Błąd zapisu (I/O)",
+                $"Nie udało się zapisać notatki:\n{ex.Message}",
+                "Błąd zapisu",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
+
             SetStatus("Błąd zapisu notatki.");
         }
     }
@@ -208,6 +161,7 @@ catch (Exception ex)
                 "Brak zaznaczenia",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
+
             return;
         }
 
@@ -222,18 +176,21 @@ catch (Exception ex)
             try
             {
                 _repository.DeleteNote(selectedNote.Id);
+
                 if (_selectedNoteId == selectedNote.Id)
                 {
                     ClearForm();
                 }
+
                 LoadNotes();
+
                 SetStatus($"Usunięto notatkę '{selectedNote.DisplayTitle}'.");
             }
             catch (Exception ex)
             {
                 MessageBox.Show(
                     $"Wystąpił błąd podczas usuwania notatki:\n{ex.Message}",
-                    "Błąd I/O",
+                    "Błąd usuwania",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -251,10 +208,13 @@ catch (Exception ex)
     private void ClearForm()
     {
         _isPopulatingForm = true;
+
         TitleTextBox.Text = string.Empty;
         ContentTextBox.Text = string.Empty;
+
         _selectedNoteId = null;
         NotesListBox.SelectedItem = null;
+
         _isPopulatingForm = false;
 
         HideValidation();
@@ -277,4 +237,3 @@ catch (Exception ex)
         StatusTextBlock.Text = $"[{DateTime.Now:HH:mm:ss}] {message}";
     }
 }
-
