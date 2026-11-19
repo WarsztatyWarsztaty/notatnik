@@ -7,14 +7,5 @@
     "UpdatedAt": "2026-11-19T08:56:06.5840291+01:00",
     "DisplayTitle": "test",
     "FormattedDate": "Zmodyfikowano: 2026-11-19 08:56 | Utworzono: 2026-11-19 08:55"
-  },
-  {
-    "Id": "e23194b4-3d5c-4e94-bf09-7f947927d9b0",
-    "Title": "test2",
-    "Content": "druga notatka",
-    "CreatedAt": "2026-11-19T08:55:50.0865054+01:00",
-    "UpdatedAt": "2026-11-19T08:55:50.0871051+01:00",
-    "DisplayTitle": "test2",
-    "FormattedDate": "Zmodyfikowano: 2026-11-19 08:55 | Utworzono: 2026-11-19 08:55"
   }
 ]
